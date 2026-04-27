@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Искусство Отказа — Симулятор (iPhone Edition)</title>
+    <style>
+        :root {
+            --bg-color: #f7f7f7;
+            --phone-bg: #fff;
+            --screen-bg: #fdf2f5; /* Очень бледный розовый для экрана */
+            --primary-pink: #ff80ab;
+            --text-color: #333;
+            --phone-border: #e0e0e0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            color: var(--text-color);
+            overflow: hidden; /* Чтобы не скроллился сам body */
+        }
+
+        /* Оболочка телефона */
+        #phone-shell {
+            width: 380px; /* Фиксированная ширина */
+            height: 90vh; /* 90% от высоты экрана */
+            max-height: 750px; /* Максимальная высота */
+            background: var(--phone-bg);
+            border-radius: 50px; /* Сильное скругление Айфона */
+            border: 12px solid var(--phone-border);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        /* Dynamic Island (Верхняя выемка) */
+        #dynamic-island {
+            width: 120px;
+            height: 30px;
+            background: #000;
+            border-radius: 15px;
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+
+        /* Игровой экран внутри телефона */
+        #game-screen {
+            flex: 1;
+            margin-top: 50px; /* Отступ под остров */
+            margin-bottom: 20px; /* Отступ под кнопку домой */
+            background: var(--screen-bg);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+            border-bottom: 2px solid var(--phone-border);
+        }
+
+        /* Кнопка Домой */
+        #home-button {
+            width: 50px;
+            height: 5px;
+            background: #ccc;
+            border-radius: 10px;
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+
+        /* --- Дальше стили игры --- */
+
+        /* Меню на главном экране */
+        #menu {
+            padding: 20px;
+            text-align: center;
+            overflow-y: auto; /* Скролл для списка кейсов */
+            height: 100%;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        .menu-header { margin-top: 0; margin-bottom: 20px; font-size: 22px; }
+
+        #case-list {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            padding-right: 5px; /* Зазор для скролла */
+        }
+
+        .menu-card {
+            background: #fff;
+            padding: 12px 15px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 2px solid transparent;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .menu-card:hover { border-color: var(--primary-pink); transform: scale(1.01); }
+
+        .case-title-group { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+
+        .status-badge {
+            font-size: 10px;
+            padding: 3px 6px;
+            border-radius: 8px;
+            background: #eee;
+            white-space: nowrap;
+        }
+        .completed { background: #c8e6c9; color: #2e7d32; }
+
+        /* Прогресс-бар */
+        #progress-container { width: 100%; height: 4px; background: #e0e0e0; display: none; }
+        #progress-bar { width: 0%; height: 100%; background: var(--primary-pink); transition: 0.3s; }
+
+        /* Шапка чата */
+        .chat-header {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+            display: none;
+            font-weight: bold;
+            background: #fff;
+            font-size: 14px;
+        }
+
+        /* Чат */
+        #chat-window {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            background: var(--screen-bg);
+        }
+
+        .message { max-width: 80%; padding: 10px 12px; border-radius: 15px; font-size: 13px; animation: fadeIn 0.3s; line-height: 1.3; }
+        .bot-msg { background: #e9e9eb; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .user-msg { background: var(--primary-pink); color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+
+        /* Панель кнопок */
+        #options-container {
+            padding: 15px;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            background: #fff;
+            border-top: 1px solid #eee;
+        }
+
+        button { background: #fff; border: none; padding: 12px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); cursor: pointer; font-size: 12px; font-weight: 500; text-align: left;}
+        button:hover { background: #fff5f8; border: 1px solid var(--primary-pink); }
+
+        .reset-btn { background: none; color: #999; box-shadow: none; font-size: 11px; text-decoration: underline; cursor: pointer; border:none; margin-top: auto; padding: 5px; }
+        .reset-btn:hover { color: #666; background: none; border: none;}
+
+        /* Модалка результатов */
+        #result-modal { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: white; display: none; flex-direction: column; padding: 15px; overflow-y: auto; z-index: 100; box-sizing: border-box; }
+        .res-header { margin-top: 0; color: var(--primary-pink); font-size: 18px; text-align: center;}
+        .check-item { background: #f9f9f9; padding: 8px; border-radius: 8px; margin-bottom: 6px; font-size: 11px; border-left: 3px solid var(--primary-pink); }
+
+        /* Кастомный скроллбар (тонкий) */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: none; }
+        ::-webkit-scrollbar-thumb { background: #ddd; border-radius: 2px; }
+        ::-webkit-scrollbar-thumb:hover { background: #ccc; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="phone-shell">
+        <div id="dynamic-island"></div>
+        <div id="game-screen">
+            <div id="progress-container"><div id="progress-bar"></div></div>
+            <div class="chat-header" id="header">Чат</div>
+            
+            <div id="menu">
+                <h2 class="menu-header">Искусство Отказа 🌸</h2>
+                <div id="case-list"></div>
+                <button class="reset-btn" onclick="clearAllProgress()">Сбросить прогресс</button>
+            </div>
+
+            <div id="chat-window"></div>
+            <div id="options-container"></div>
+
+            <div id="result-modal">
+                <h3 class="res-header">Отчет по кейсу</h3>
+                <div id="checklist-results"></div>
+                <button onclick="downloadReport()" style="background: #4caf50; color: white; margin-top: 10px; width: 100%; text-align: center; font-size: 11px;">📥 Скачать результат</button>
+                <button onclick="location.reload()" style="background: var(--primary-pink); color: white; margin-top: 5px; width: 100%; text-align: center; font-size: 11px;">В меню</button>
+            </div>
+        </div>
+        <div id="home-button"></div>
+    </div>
+
+<script>
+    // Та же база данных кейсов, без изменений
+    const data = {
+        work1: {
+            icon: "💼",
+            title: "Коллега: Звонок отельеру",
+            steps: [
+                { label: "1. Расспрос", bot: "Привет! У меня смена через 5 минут заканчивается, а отельер просит срочно перезвонить. Можешь помочь убрать атрибут в ЛК? А то жалобой грозит.", options: [
+                    { text: "Подскажи, почему важно именно сейчас? Какой срок обратной связи?", points: 10, valid: true },
+                    { text: "Ох, опять негатив... А что там случилось?", points: 5, valid: false }
+                ]},
+                { label: "2. Отказать", bot: "Да он попросил в течение 15 минут перезвонить. Поможешь?", options: [
+                    { text: "Я понимаю ситуацию, но не смогу сделать этот звонок сегодня, так как тоже уже смена заканчивается", points: 10, valid: true },
+                    { text: "Слушай, ну я не знаю... Наверное, не получится.", points: 3, valid: false }
+                ]},
+                { label: "4. Присоединение / 5. Аргумент", bot: "Ну пожалуйста! Это всего 10 минут, а мне за ребенком бежать надо!", options: [
+                    { text: "Понимаю тебя, но моя смена тоже закончена. Мне важно уйти вовремя, чтобы восстановиться.", points: 10, valid: true },
+                    { text: "Мне жаль, но у меня уже просто нет сил на это.", points: 5, valid: false }
+                ]},
+                { label: "6. Варианты решения", bot: "Ладно, а что мне с ним делать тогда?", options: [
+                    { text: "Давай спросим в общем чате кто сможет подхватить кейс?", points: 10, valid: true },
+                    { text: "Может, напишешь ему на почту вместо звонка?", points: 7, valid: false }
+                ]}
+            ]
+        },
+        work2: {
+            icon: "💼",
+            title: "Коллега: Проверка кейса",
+            steps: [
+                { label: "1. Расспрос", bot: "Хей! Можешь глянуть мой последний кейс по чек-листу на ошибки? Очень боюсь накосячить, а ты в этом профи.", options: [
+                    { text: "А почему возникли сомнения? Там какой-то сложный нюанс?", points: 10, valid: true },
+                    { text: "Что там у тебя?", points: 5, valid: false }
+                ]},
+                { label: "2. Отказать", bot: "Просто глаз замылился в конце дня. Глянешь быстро?", options: [
+                    { text: "У меня смена заканчивается, нужно тикеты тоже передать.", points: 10, valid: true },
+                    { text: "Даже не знаю, я тоже уже ничего не вижу.", points: 4, valid: false }
+                ]},
+                { label: "4. Присоединение / 5. Аргумент", bot: "Да там 2 минуты! Не хочу потом терять баллы.", options: [
+                    { text: "Понимаю твое беспокойство, но я уже заканчиваю работу и планировал отдых.", points: 10, valid: true },
+                    { text: "Блин, ну я тоже не хочу, чтобы ты терял баллы, но мне пора.", points: 6, feedback: "⚠️ Средне: Излишние эмоции." }
+                ]},
+                { label: "6. Варианты решения", bot: "И как мне быть?", options: [
+                    { text: "Давай завтра в начале дня вместе пробежимся по нему?", points: 10, valid: true },
+                    { text: "Скинь в общий чат, может кто еще не ушел.", points: 7, valid: false }
+                ]}
+            ]
+        },
+        life1: {
+            icon: "🏠",
+            title: "Друг: Присмотреть за питомцем",
+            steps: [
+                { label: "1. Расспрос", bot: "Привет! Выручишь? Улетаю на выхи, можешь за котом моим присмотреть? Нужно всего пару раз зайти.", options: [
+                    { text: "Ого, поездка! А почему так внезапно решилось?", points: 10, valid: true },
+                    { text: "Кот — это ответственность. А почему я?", points: 5, valid: false }
+                ]},
+                { label: "2. Отказать", bot: "Да подвернулись билеты! Так что, сможешь?", options: [
+                    { text: "Слушай, я не смогу помочь в этот раз.", points: 10, valid: true },
+                    { text: "Ой, я даже не знаю... Вроде планы были.", points: 3, valid: false }
+                ]},
+                { label: "4. Присоединение / 5. Аргумент", bot: "Ну очень надо, он один будет грустить! Я в долгу не останусь!", options: [
+                    { text: "Я понимаю, что ты переживаешь за кота, но на этот вечер у меня уже есть планы.", points: 10, valid: true },
+                    { text: "Мне очень неудобно отказывать, но я правда не могу.", points: 6, valid: false }
+                ]},
+                { label: "6. Варианты решения", bot: "Блин, что же делать...", options: [
+                    { text: "Могу скинуть контакт проверенной передержки или кэтситтера!", points: 10, valid: true },
+                    { text: "Может спросишь соседа?", points: 7, valid: false }
+                ]}
+            ]
+        },
+        life2: {
+            icon: "🏠",
+            title: "Друг: Гости",
+            steps: [
+                { label: "1. Расспрос", bot: "Привет! Я тут мимо проезжаю, заскочу к тебе на чаек через полчаса? Соскучился!", options: [
+                    { text: "О, круто, что мимо! А что за спонтанный повод?", points: 10, valid: true },
+                    { text: "Через полчаса? Так быстро?", points: 5, valid: false }
+                ]},
+                { label: "2. Отказать", bot: "Да просто поболтать хотел! Ну что, ставишь чайник?", options: [
+                    { text: "К сожалению, сегодня принять тебя не смогу.", points: 10, valid: true },
+                    { text: "Блин, у меня такой день тяжелый был...", points: 3, valid: false }
+                ]},
+                { label: "4. Присоединение / 5. Аргумент", bot: "Да я на 15 минут всего! Подниму тебе настроение!", options: [
+                    { text: "Ценю желание поддержать, но я очень устал и мне важно побыть одному.", points: 10, valid: true },
+                    { text: "Прости, я совсем не в духе.", points: 6, valid: false }
+                ]},
+                { label: "6. Варианты решения", bot: "Ну ладно, тогда в другой раз.", options: [
+                    { text: "Давай созвонимся на выходных и выберем день для встречи?", points: 10, valid: true },
+                    { text: "Ага, давай. Пока.", points: 7, valid: false }
+                ]}
+            ]
+        }
+    };
+
+    let curKey = ''; let stepIdx = 0; let totalScore = 0; let sessionResults = [];
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playSnd(freq) {
+        const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime); g.gain.setValueAtTime(0.05, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.1); osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    function initMenu() {
+        const list = document.getElementById('case-list'); list.innerHTML = '';
+        Object.keys(data).forEach(key => {
+            const saved = JSON.parse(localStorage.getItem('progress_' + key)) || null;
+            const card = document.createElement('div'); card.className = 'menu-card';
+            card.innerHTML = `
+                <div class="case-title-group">
+                    <span>${data[key].icon}</span>
+                    <span>${data[key].title}</span>
+                </div>
+                <span class="status-badge ${saved ? 'completed' : ''}">${saved ? '★' + saved.score : 'Не начато'}</span>
+            `;
+            card.onclick = () => start(key); list.appendChild(card);
+        });
+        scrollElementToBottom(list);
+    }
+
+    function start(key) {
+        curKey = key; stepIdx = 0; totalScore = 0; sessionResults = [];
+        document.getElementById('menu').style.display = 'none';
+        document.getElementById('progress-container').style.display = 'block';
+        document.getElementById('header').style.display = 'block';
+        document.getElementById('header').innerText = data[key].title;
+        document.getElementById('chat-window').style.display = 'flex';
+        document.getElementById('chat-window').innerHTML = '';
+        document.getElementById('options-container').style.display = 'flex';
+        updateProgress(); nextStep();
+    }
+
+    function nextStep() {
+        const step = data[curKey].steps[stepIdx];
+        const botMsg = document.createElement('div');
+        botMsg.className = 'message bot-msg'; botMsg.innerText = step.bot;
+        document.getElementById('chat-window').appendChild(botMsg);
+        playSnd(600);
+        scrollElementToBottom(document.getElementById('chat-window'));
+        
+        const container = document.getElementById('options-container'); container.innerHTML = '';
+        step.options.forEach(opt => {
+            const b = document.createElement('button');
+            b.innerText = opt.text; b.onclick = () => choose(opt);
+            container.appendChild(b);
+        });
+    }
+
+    function choose(opt) {
+        sessionResults.push({ label: data[curKey].steps[stepIdx].label, text: opt.text, valid: opt.valid });
+        totalScore += opt.points;
+        const msg = document.createElement('div'); msg.className = 'message user-msg';
+        msg.innerText = opt.text; document.getElementById('chat-window').appendChild(msg);
+        playSnd(800); scrollElementToBottom(document.getElementById('chat-window'));
+        
+        stepIdx++; updateProgress();
+        document.getElementById('options-container').innerHTML = '<div style="font-size:11px; color:#999; text-align:center; padding:10px">...</div>';
+        
+        if(stepIdx < data[curKey].steps.length) {
+            setTimeout(nextStep, 1400);
+        } else {
+            setTimeout(finish, 1000);
+        }
+    }
+
+    function updateProgress() {
+        const p = (stepIdx / data[curKey].steps.length) * 100;
+        document.getElementById('progress-bar').style.width = p + '%';
+    }
+
+    function finish() {
+        localStorage.setItem('progress_' + curKey, JSON.stringify({score: totalScore}));
+        document.getElementById('result-modal').style.display = 'flex';
+        const resDiv = document.getElementById('checklist-results');
+        resDiv.innerHTML = `<h5 style="margin:5px 0">Анализ компетенций (от тренера):</h5>` + sessionResults.map(r => `
+            <div class="check-item">
+                <b>${r.label}:</b> ${r.valid ? '✅ Соблюдено' : '⚠️ Можно лучше'}<br>
+                Фраза: "${r.text}"
+            </div>
+        `).join('') + `
+            <div class="check-item"><b>3. Дать отреагировать:</b> ✅ Соблюдено (пауза выдержана)</div>
+        `;
+    }
+
+    function downloadReport() {
+        let text = `ОТЧЕТ ПО ОБУЧЕНИЮ: ${data[curKey].title}\nИтоговый балл: ${totalScore}/40\n\n`;
+        sessionResults.forEach(r => { text += `${r.label}: ${r.valid ? 'СОБЛЮДЕНО' : 'НЕ СОВСЕМ'}\nФраза: ${r.text}\n\n`; });
+        text += `3. Дать отреагировать: СОБЛЮДЕНО\n`;
+        const blob = new Blob([text], {type: 'text/plain'});
+        const anchor = document.createElement('a'); anchor.download = `Report_${data[curKey].title}.txt`;
+        anchor.href = window.URL.createObjectURL(blob); anchor.click();
+    }
+
+    function clearAllProgress() { if(confirm('Сбросить все результаты обучения?')) { localStorage.clear(); initMenu(); } }
+    
+    // Хелпер для скролла вниз
+    function scrollElementToBottom(el) { el.scrollTop = el.scrollHeight; }
+
+    initMenu();
+</script>
+</body>
+</html>
